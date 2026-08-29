@@ -1,0 +1,125 @@
+# System Configuration
+system:
+  name: "Punjab Farmer Advisory System"
+  version: "1.0.0"
+  description: "AI-Based Multilingual Farmer Advisory System Using LLM and RAG"
+
+# Punjab's 5 Agro-Climatic Zones
+agro_climatic_zones:
+  sub_mountain:
+    name: "Sub-Mountain Tract (Shiwalik)"
+    districts: ["Hoshiarpur", "Nawanshahr", "Rupnagar", "Patiala", "Moga"]
+    altitude_range: [300, 900]
+    avg_rainfall_mm: 1200
+    soil_types: ["sandy_loam", "loam", "alluvial"]
+    climate: "Sub-tropical monsoon"
+    water_availability: "moderate_to_high"
+    
+  central:
+    name: "Central Plains"
+    districts: ["Ludhiana", "Jalandhar", "Kapurthala", "Patiala", "Sangrur"]
+    altitude_range: [200, 300]
+    avg_rainfall_mm: 700
+    soil_types: ["alluvial", "loam", "sandy_clay_loam"]
+    climate: "Semi-arid"
+    water_availability: "moderate"
+    
+  western:
+    name: "Western Plains"
+    districts: ["Ferozepur", "Faridkot", "Bathinda", "Moga", "Muktsar", "Fazilka"]
+    altitude_range: [180, 220]
+    avg_rainfall_mm: 400
+    soil_types: ["sandy", "sandy_loam", "loam"]
+    climate: "Arid to semi-arid"
+    water_availability: "low_to_moderate"
+    
+  trans_ganga:
+    name: "Trans-Ganga Plains"
+    districts: ["Gurdaspur", "Amritsar", "Tarn Taran", "Pathankot"]
+    altitude_range: [200, 300]
+    avg_rainfall_mm: 650
+    soil_types: ["alluvial", "loam", "sandy_loam"]
+    climate: "Semi-arid continental"
+    water_availability: "moderate"
+    
+  kandi:
+    name: "Kandi (Foot Hills)"
+    districts: ["Hoshiarpur", "Nawanshahr", "Rupnagar"]
+    altitude_range: [350, 900]
+    avg_rainfall_mm: 1000
+    soil_types: ["gravelly", "sandy_loam", "shallow_soils"]
+    climate: "Sub-tropical"
+    water_availability: "low"
+
+# Crop Calendar for Punjab
+crop_calendar:
+  kharif:
+    season: "June - October"
+    sowing: "June-July"
+    harvesting: "October-November"
+    major_crops: ["rice", "maize", "cotton", "sugarcane", "moong", "urad", "bajra", "jowar"]
+    
+  rabi:
+    season: "October - March"
+    sowing: "October-November"
+    harvesting: "March-April"
+    major_crops: ["wheat", "mustard", "gram", "barley", "peas", "masoor", "rapeseed"]
+    
+  zaid:
+    season: "March - June"
+    sowing: "March-April"
+    harvesting: "June-July"
+    major_crops: ["watermelon", "muskmelon", "cucumber", "bottle_gourd", "okra"]
+
+# Remote Sensing Data Sources
+remote_sensing:
+  nasa_power:
+    base_url: "https://power.larc.nasa.gov/api/temporal/daily/point"
+    parameters: ["T2M", "T2M_MAX", "T2M_MIN", "PRECTOTCORR", "RH2M", "WS2M", "ALLSKY_SFC_SW_DWN"]
+    
+  india_wris:
+    base_url: "https://indiawris.gov.in"
+    
+  modis_ndvi:
+    source: "MODIS Terra 16-day NDVI (MOD13A2)"
+    resolution: "1km"
+    bands: ["NDVI", "EVI"]
+    
+  sentinel:
+    source: "Sentinel-2 MSI"
+    resolution: "10m"
+    bands: ["B02", "B03", "B04", "B08"]
+
+# Soil Health Data (Punjab)
+soil_parameters:
+  ph_range: [6.5, 8.5]
+  organic_carbon: [0.2, 1.5]
+  nitrogen: [150, 400]
+  phosphorus: [5, 50]
+  potassium: [50, 400]
+  electrical_conductivity: [0.1, 2.0]
+
+# LLM Configuration
+llm_config:
+  provider: "openai"
+  model: "gpt-3.5-turbo"
+  temperature: 0.3
+  max_tokens: 1024
+  fallback_model: "ollama/llama2"
+  
+# RAG Configuration
+rag_config:
+  embedding_model: "paraphrase-multilingual-MiniLM-L12-v2"
+  chunk_size: 512
+  chunk_overlap: 50
+  top_k: 5
+  similarity_threshold: 0.6
+
+# Multilingual Configuration
+languages:
+  supported: ["en", "hi", "pa"]
+  default: "pa"
+  names:
+    en: "English"
+    hi: "Hindi"
+    pa: "Punjabi"
