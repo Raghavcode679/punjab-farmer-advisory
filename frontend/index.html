@@ -15,8 +15,8 @@
 .topbar-l .logo{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:17px}
 .topbar-l h1{font-size:13px;font-weight:700}.topbar-l p{font-size:9px;color:#86efac}
 .topbar-r{display:flex;gap:5px;align-items:center}
-.lang-sel{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;outline:none}
-.lang-sel option{background:#1a2332;color:#fff}
+.lang-sel{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:#fff;padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer;outline:none;min-width:90px}
+.lang-sel option{background:#1a2332;color:#fff;font-size:12px}
 .badge-sm{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:12px;font-size:9px;font-weight:600;background:rgba(255,255,255,.08);color:#86efac;border:1px solid rgba(255,255,255,.06)}
 .dot-g{width:5px;height:5px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite}
 .dot-offline{width:5px;height:5px;border-radius:50%;background:#ef4444}
@@ -165,7 +165,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 </div>
 <div class="topbar-r">
 <div class="badge-sm" id="aiBadge"><span class="dot-g" id="aiDot"></span><span id="aiModel">Checking...</span></div>
-<select class="lang-sel" id="langSel" onchange="setLang(this.value)"><option value="en">EN</option><option value="hi">हि</option><option value="pa">ਪੰ</option></select>
+<select class="lang-sel" id="langSel" onchange="setLang(this.value)"><option value="en">English</option><option value="hi">हिन्दी</option><option value="pa">ਪੰਜਾਬੀ</option></select>
 <button class="btn btn-o" onclick="openSettings()" style="font-size:10px;padding:3px 7px">⚙️</button>
 </div>
 </div>
@@ -295,15 +295,38 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 <script>
 const API=window.location.origin;
 
-/* ════════ CHAT HISTORY ════════ */
+/* ════════ CHAT HISTORY (Backend-persisted) ════════ */
 let currentChatId = null;
-let chatHistory = JSON.parse(localStorage.getItem('farmer_chat_history') || '[]');
+let chatHistory = [];
 
 function genId(){return Date.now().toString(36)+Math.random().toString(36).substr(2,5);}
 
-function saveHistory(){
-localStorage.setItem('farmer_chat_history', JSON.stringify(chatHistory));
+async function loadHistoryFromServer(){
+try{
+const r = await fetch(API+'/api/chats');
+const d = await r.json();
+chatHistory = d.chats || [];
 renderHistory();
+} catch(e){console.log('Chat load failed:',e);}
+}
+
+async function saveHistory(){
+renderHistory();
+}
+
+async function saveToServer(){
+if(!currentChatId) return;
+const msgs = [];
+document.querySelectorAll('.msg').forEach(m => {
+msgs.push({role:m.classList.contains('user')?'user':'assistant', text:m.querySelector('.msg-b')?.textContent||''});
+});
+try{
+await fetch(API+'/api/chats',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({chat_id:currentChatId, messages:msgs})
+});
+} catch(e){console.log('Chat save failed:',e);}
 }
 
 function renderHistory(){
@@ -312,10 +335,10 @@ if(!el) return;
 if(chatHistory.length === 0){el.innerHTML='<div style="font-size:10px;color:var(--muted);padding:4px">No chats yet</div>';return;}
 let html = '';
 chatHistory.slice().reverse().forEach(ch => {
-const t = new Date(ch.time).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-const preview = ch.messages.find(m=>m.role==='user')?.text?.substring(0,30) || 'New chat';
+const t = new Date(ch.time*1000).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const preview = ch.title || 'New chat';
 html += `<div class="hist-item" onclick="loadChat('${ch.id}')">
-<span class="hist-text">${esc(preview)}${ch.messages.length>1?' ('+ch.messages.length+')':''}</span>
+<span class="hist-text">${esc(preview)}${ch.msg_count>1?' ('+ch.msg_count+')':''}</span>
 <span class="hist-time">${t}</span>
 <span class="hist-del" onclick="event.stopPropagation();deleteChat('${ch.id}')">✕</span>
 </div>`;
@@ -324,36 +347,33 @@ el.innerHTML = html;
 }
 
 function startNewChat(){
-if(currentChatId) saveCurrentChat();
+if(currentChatId) saveToServer();
 currentChatId = genId();
-chatHistory.push({id:currentChatId, time:Date.now(), messages:[]});
+chatHistory.unshift({id:currentChatId, time:Date.now()/1000, title:'New chat', msg_count:0});
 saveHistory();
 }
 
 function saveCurrentChat(){
-if(!currentChatId) return;
-const msgs = [];
-document.querySelectorAll('.msg').forEach(m => {
-msgs.push({role:m.classList.contains('user')?'user':'assistant', text:m.querySelector('.msg-b')?.textContent||''});
-});
-const ch = chatHistory.find(c=>c.id===currentChatId);
-if(ch){ch.messages=msgs;ch.time=Date.now();}
-saveHistory();
+saveToServer();
 }
 
-function loadChat(id){
-if(currentChatId) saveCurrentChat();
-const ch = chatHistory.find(c=>c.id===id);
-if(!ch) return;
+async function loadChat(id){
+if(currentChatId) saveToServer();
+try{
+const r = await fetch(API+'/api/chats/'+id);
+const ch = await r.json();
+if(!ch || !ch.messages) return;
 currentChatId = id;
 M.innerHTML = '';
 ch.messages.forEach(m => {
 if(m.role==='user') addMsg('user', m.text, false);
 else addMsg('assistant', m.text, true);
 });
+} catch(e){console.log('Load chat failed:',e);}
 }
 
-function deleteChat(id){
+async function deleteChat(id){
+try{await fetch(API+'/api/chats/'+id,{method:'DELETE'});}catch(e){}
 chatHistory = chatHistory.filter(c=>c.id!==id);
 if(currentChatId===id){currentChatId=null;M.innerHTML='';document.getElementById('welcome').style.display='flex';M.appendChild(document.getElementById('welcome')||document.createElement('div'));
 }
@@ -361,7 +381,7 @@ saveHistory();
 }
 
 function newChat(){
-if(currentChatId) saveCurrentChat();
+if(currentChatId) saveToServer();
 currentChatId = null;
 M.innerHTML = '';
 const w = document.createElement('div');w.className='welcome';w.id='welcome';
@@ -369,18 +389,21 @@ w.innerHTML=`<div class="w-icon">🌾</div><h2 data-t="w_title">Punjab Farmer Ad
 M.appendChild(w);
 }
 
-function clearAllHistory(){
+async function clearAllHistory(){
 if(!confirm('Delete ALL chat history?')) return;
+try{await fetch(API+'/api/chats',{method:'DELETE'});}catch(e){}
 chatHistory = [];
-localStorage.removeItem('farmer_chat_history');
 renderHistory();
 newChat();
 }
 
 function autoSaveChat(){
-if(currentChatId) saveCurrentChat();
+if(currentChatId) saveToServer();
 }
 setInterval(autoSaveChat, 5000);
+
+// Load chats from server on page load
+loadHistoryFromServer();
 
 /* ════════ TRANSLATIONS ════════ */
 const T={
@@ -547,6 +570,7 @@ let ans=fm(d.analysis||'Could not analyze image.');
 if(d.model)ans+=`<div class="msg-meta"><span class="msg-tag">🤖 ${d.model}</span></div>`;
 addMsg('assistant',ans,true);
 }catch(e){typ.remove();addMsg('assistant',`⚠️ ${e.message}`,true);}
+saveCurrentChat();
 }
 
 /* ════════ SLIDERS ════════ */

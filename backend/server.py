@@ -24,6 +24,7 @@ from src.crop_recommendation.recommender import CropRecommendationEngine
 from src.multilingual.language_handler import MultilingualHandler
 from src.llm.generator import LLMGenerator
 from src.remote_sensing.markets import get_nearby_markets, get_market_summary, MSP_PRICES, MARKET_PRICES
+from src.chat.chat_store import ChatStore
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -370,6 +371,41 @@ async def api_ai_status():
         "gemini_key_set": bool(gemini_key),
         "timestamp": _time.time(),
     }
+
+
+# ── Chat Persistence ──
+chat_store = ChatStore()
+
+class ChatSaveRequest(BaseModel):
+    chat_id: str
+    messages: list
+    title: str = ""
+
+@app.get("/api/chats")
+def api_list_chats():
+    return {"chats": chat_store.list_chats()}
+
+@app.post("/api/chats")
+def api_save_chat(req: ChatSaveRequest):
+    ok = chat_store.save_chat(req.chat_id, req.messages, req.title)
+    return {"ok": ok}
+
+@app.get("/api/chats/{chat_id}")
+def api_get_chat(chat_id: str):
+    ch = chat_store.get_chat(chat_id)
+    if not ch:
+        raise HTTPException(404, "Chat not found")
+    return ch
+
+@app.delete("/api/chats/{chat_id}")
+def api_delete_chat(chat_id: str):
+    ok = chat_store.delete_chat(chat_id)
+    return {"ok": ok}
+
+@app.delete("/api/chats")
+def api_delete_all_chats():
+    ok = chat_store.delete_all()
+    return {"ok": ok}
 
 
 if __name__ == "__main__":
